@@ -28,3 +28,15 @@ test('splits two independent actions joined with ve or hem ... hem de', () => {
   assert.equal(splitObjectives('Toplantıya hazırlan ve ödevimi bitir').length, 2)
   assert.equal(splitObjectives('Hem toplantıya hazırlan hem de ödevimi bitir').length, 2)
 })
+
+test('splits distinct task types even when they are written without punctuation', () => {
+  const title = 'final sunumun-mu hazırlamam yemek yapmam evi temizlemem lazım'
+  const objectives = splitObjectives(title)
+  const steps = splitIntoSteps(title)
+
+  assert.equal(objectives.length, 3)
+  assert.equal(guessCategory(title), 'genel')
+  assert.ok(steps.some((step) => step.text.startsWith('Sunum ·')))
+  assert.ok(steps.some((step) => step.text.startsWith('Yemek ·')))
+  assert.ok(steps.some((step) => step.text.startsWith('Düzen ·')))
+})

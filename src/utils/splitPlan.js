@@ -66,6 +66,19 @@ const INTENTS = [
     ],
   },
   {
+    id: 'cooking',
+    category: 'genel',
+    label: 'Yemek',
+    keywords: ['yemek', 'pişir', 'yemek yap'],
+    steps: [
+      ['Ne pişireceğine karar ver ve gereken malzemeleri kontrol et', 5],
+      ['Eksik malzemeleri ve mutfak araçlarını hazırla', 10],
+      ['Malzemeleri yıka ve doğra', 15],
+      ['Yemeği pişir; ara adımları sırayla tamamla', 20],
+      ['Servis et ve mutfağı toparla', 10],
+    ],
+  },
+  {
     id: 'coding',
     category: 'kod',
     label: 'Proje',
@@ -147,13 +160,15 @@ function getTokens(text = '') {
 
 function matchesKeyword(tokens, keyword) {
   const keywords = getTokens(keyword)
-  return tokens.some((token, index) =>
-    keywords.every((word, offset) => {
-      const candidate = tokens[index + offset]
-      if (!candidate || (word === 'topla' && candidate.startsWith('toplant'))) return false
-      return candidate === word || (word.length >= 3 && candidate.startsWith(word))
-    }),
-  )
+  return tokens.some((_, index) => matchesKeywordAt(tokens, index, keywords))
+}
+
+function matchesKeywordAt(tokens, index, keywords) {
+  return keywords.every((word, offset) => {
+    const candidate = tokens[index + offset]
+    if (!candidate || (word === 'topla' && candidate.startsWith('toplant'))) return false
+    return candidate === word || (word.length >= 2 && candidate.startsWith(word))
+  })
 }
 
 function findIntent(text) {
@@ -176,6 +191,28 @@ function splitConjoinedObjectives(text) {
   return canSplit ? parts.flatMap(splitConjoinedObjectives) : [text]
 }
 
+function splitImplicitObjectives(text) {
+  const wordMatches = [...text.matchAll(/[\p{L}\p{N}]+/gu)]
+  const tokens = wordMatches.map((match) => match[0].toLocaleLowerCase('tr'))
+  const anchors = []
+
+  tokens.forEach((_, index) => {
+    const intent = INTENTS.find((candidate) =>
+      candidate.keywords.some((keyword) => matchesKeywordAt(tokens, index, getTokens(keyword))),
+    )
+    if (intent && anchors[anchors.length - 1]?.intentId !== intent.id) {
+      anchors.push({ index, intentId: intent.id })
+    }
+  })
+
+  if (new Set(anchors.map((anchor) => anchor.intentId)).size < 2) return [text]
+
+  const starts = [0, ...anchors.slice(1).map((anchor) => wordMatches[anchor.index].index)]
+  return starts
+    .map((start, index) => text.slice(start, starts[index + 1]).trim())
+    .filter(Boolean)
+}
+
 export function splitObjectives(title = '') {
   const separated = String(title)
     .replace(/\b(?:aynı zamanda|bunun yanında|buna ek olarak|ayrıca|bir de|öte yandan)\b/gi, '|')
@@ -185,6 +222,7 @@ export function splitObjectives(title = '') {
   return separated
     .split('|')
     .flatMap((part) => splitConjoinedObjectives(part.trim()))
+    .flatMap(splitImplicitObjectives)
     .map((part) => part.trim())
     .filter(Boolean)
 }
