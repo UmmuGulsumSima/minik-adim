@@ -61,7 +61,7 @@ export default function HomePage() {
             <span className="italic text-moss-deep">minik adımlara</span> bölelim.
           </h1>
           <p className="mt-2 max-w-lg text-[14.5px] leading-relaxed text-muted">
-            Her adım 5–20 dakika. Tek ekranda tek adım. Başlamak için mükemmel bir gün bekleme.
+            Tek bir iş ya da birden fazla hedef yaz. Ayrı işleri sıraya koyup küçük adımlara bölelim.
           </p>
 
           <form

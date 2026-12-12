@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import CategoryPicker from '../components/CategoryPicker'
 import { formatMinutes } from '../interfaces/plan'
 import { usePlans } from '../hooks/usePlans'
-import { splitIntoSteps } from '../utils/splitPlan'
+import { splitIntoSteps, splitObjectives } from '../utils/splitPlan'
 import { notify } from '../utils/toast'
 
 export default function NewPlanPage() {
@@ -19,6 +19,7 @@ export default function NewPlanPage() {
     () => (manual || !title.trim() ? [] : splitIntoSteps(title, category)),
     [title, category, manual],
   )
+  const objectiveCount = splitObjectives(title).length
 
   const totalMinutes = preview.reduce((sum, step) => sum + step.minutes, 0)
 
@@ -42,7 +43,7 @@ export default function NewPlanPage() {
         </Link>
         <h1 className="mt-2 text-[30px] leading-tight">Yeni plan</h1>
         <p className="mt-1 text-[14.5px] text-muted">
-          İşi tarif et, kategoriyi seç; adımlar hazır. İstersen hiç parçalamadan boş başla.
+          Bir veya birkaç hedef yaz; her birini sırayla küçük adımlara bölelim. İstersen boş başlayabilirsin.
         </p>
       </div>
 
@@ -61,8 +62,8 @@ export default function NewPlanPage() {
             autoFocus
           />
           <p className="mt-2 text-[12px] text-muted">
-            Tek bir iş yaz. “Her şeyi düzene sok” gibi geniş hedefler yerine “masayı topla” daha iyi
-            parçalanır.
+            Birden fazla işi “Toplantım var, aynı zamanda ödevimi bitirmeliyim” gibi yazabilirsin.
+            Ayrı hedefler ayrı adım gruplarına dönüşür.
           </p>
 
           <div className="mt-5">
@@ -91,6 +92,7 @@ export default function NewPlanPage() {
             <div className="flex items-center justify-between border-b border-line px-5 py-3">
               <h2 className="text-[15px] font-semibold">Önerilen adımlar</h2>
               <span className="text-[12px] text-muted tabular-nums">
+                {objectiveCount > 1 ? `${objectiveCount} iş · ` : ''}
                 {preview.length} adım · {formatMinutes(totalMinutes)}
               </span>
             </div>

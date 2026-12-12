@@ -1,32 +1,204 @@
-import { uid } from '../interfaces/plan'
+import { uid } from '../interfaces/plan.js'
 
-/**
- * Başlıktaki ipuçlarından kategori tahmin eder ("Odayı topla" → temizlik).
- * @param {string} title
- * @returns {import('../interfaces/plan').CategoryId}
- */
-const KEYWORDS = {
-  temizlik: ['topla', 'temizle', 'düzenle', 'oda', 'ev', 'bulaşık', 'çamaşır', 'süpür'],
-  kod: ['kod', 'react', 'javascript', 'proje', 'hata', 'bug', 'site', 'uygulama', 'commit'],
-  yazma: ['yaz', 'ödev', 'makale', 'rapor', 'metin', 'deneme', 'mail', 'e-posta'],
-  sunum: ['sunum', 'slayt', 'prova', 'konuşma', 'prezantasyon'],
-  okuma: ['oku', 'kitap', 'ders', 'sınav', 'çalış', 'not çıkar'],
-  alisveris: ['alışveriş', 'market', 'liste', 'al', 'sipariş'],
+const ACTION_ROOTS = [
+  'bitir',
+  'tamamla',
+  'hazırla',
+  'yap',
+  'yaz',
+  'oku',
+  'çalış',
+  'araştır',
+  'gönder',
+  'teslim',
+  'başla',
+  'kontrol',
+  'düzenle',
+  'temizle',
+  'süpür',
+  'sil',
+  'topla',
+  'alışveriş',
+  'planla',
+  'ara',
+  'öde',
+]
+
+const INTENTS = [
+  {
+    id: 'meeting',
+    category: 'genel',
+    label: 'Toplantı',
+    keywords: ['toplantı', 'görüşme', 'randevu', 'mülakat'],
+    steps: [
+      ['Toplantının amacını ve beklenen sonucu bir cümleyle yaz', 5],
+      ['Gerekli notları ve dosyaları tek bir yerde topla', 10],
+      ['Soracağın üç soruyu ve paylaşacağın önemli noktaları not et', 10],
+      ['Saatini ve katılım bağlantısını ya da konumunu kontrol et', 5],
+    ],
+  },
+  {
+    id: 'homework',
+    category: 'yazma',
+    label: 'Ödev',
+    keywords: ['ödev', 'ödevim', 'ödevin'],
+    steps: [
+      ['Ödev yönergesini aç; istenenleri ve teslim zamanını not et', 5],
+      ['Gerekli kaynakları, notları ve dosyaları bir araya getir', 10],
+      ['Ödevi üç küçük bölüme ayır ve ilk bölümü seç', 10],
+      ['İlk bölümü 15 dakika boyunca tamamla', 15],
+      ['Kalan bölümleri sırayla, birer küçük parça halinde bitir', 20],
+      ['Yönergeye göre kontrol et ve teslim et', 10],
+    ],
+  },
+  {
+    id: 'presentation',
+    category: 'sunum',
+    label: 'Sunum',
+    keywords: ['sunum', 'slayt', 'prezantasyon', 'prova'],
+    steps: [
+      ['Sunumun ana mesajını tek cümleyle yaz', 5],
+      ['Giriş, ana noktalar ve sonuç için slayt başlıkları çıkar', 10],
+      ['Her slayta yalnızca gerekli kısa notları ekle', 15],
+      ['Gerekli görseli veya örneği ekle', 15],
+      ['Sunumu baştan sona bir kez prova et', 15],
+      ['Süreyi kontrol et ve eksik son düzenlemeyi yap', 10],
+    ],
+  },
+  {
+    id: 'coding',
+    category: 'kod',
+    label: 'Proje',
+    keywords: ['kod', 'react', 'javascript', 'uygulama', 'yazılım', 'bug', 'hata', 'commit', 'site'],
+    steps: [
+      ['İstenen sonucu ve çalıştığını nasıl anlayacağını yaz', 5],
+      ['Projeyi aç; ilgili dosya ve mevcut davranışı bul', 10],
+      ['İşi küçük parçalara ayır ve ilk parçayı uygula', 20],
+      ['Değişikliği çalıştırıp temel senaryoyu dene', 15],
+      ['Bulduğun hatayı veya eksik kısmı düzelt', 15],
+      ['Son kez kontrol et ve çalışmanı kaydet ya da gönder', 10],
+    ],
+  },
+  {
+    id: 'cleaning',
+    category: 'temizlik',
+    label: 'Düzen',
+    keywords: ['temizle', 'topla', 'oda', 'ev', 'bulaşık', 'çamaşır', 'süpür', 'düzenle'],
+    steps: [
+      ['Sadece düzenleyeceğin alanı seç ve gereken malzemeyi hazırla', 5],
+      ['Çöpleri ve kirli bulaşıkları bir araya getir', 10],
+      ['Eşyaları ait oldukları yere koy; tek bir yüzeyle başla', 15],
+      ['Kalan küçük alanı tamamla', 15],
+      ['Son bir kontrol yap ve bitir', 5],
+    ],
+  },
+  {
+    id: 'shopping',
+    category: 'alisveris',
+    label: 'Alışveriş',
+    keywords: ['alışveriş', 'market', 'sipariş'],
+    steps: [
+      ['İhtiyaç duyduklarını kısa bir listeye yaz', 5],
+      ['Evde olanları kontrol edip listeden çıkar', 5],
+      ['Listeyi ve alışveriş için gerekenleri hazırla', 5],
+      ['Alışverişi yap; aldıklarını listeden işaretle', 20],
+      ['Ürünleri yerleştir ve listeyi kapat', 10],
+    ],
+  },
+  {
+    id: 'study',
+    category: 'okuma',
+    label: 'Ders',
+    keywords: ['ders', 'sınav', 'çalış', 'kitap', 'oku', 'not çıkar'],
+    steps: [
+      ['Çalışacağın konu veya sayfa aralığını küçük tut', 3],
+      ['Notlarını ve gerekli materyali hazırla', 5],
+      ['İlk bölümü 15 dakika oku veya çalış', 15],
+      ['Hatırladıklarını üç kısa maddeyle yaz', 10],
+      ['Bir sonraki küçük bölüme geç ve kendini dene', 15],
+    ],
+  },
+  {
+    id: 'writing',
+    category: 'yazma',
+    label: 'Yazı',
+    keywords: ['makale', 'rapor', 'metin', 'deneme', 'mail', 'e-posta', 'yaz'],
+    steps: [
+      ['Yazının amacını ve kime yönelik olduğunu belirle', 5],
+      ['Ana fikirleri üç kısa madde halinde sırala', 10],
+      ['İlk maddeyi taslak olarak yaz; düzeltmeyi sonraya bırak', 15],
+      ['Diğer maddeleri tek tek kısa paragraflara dönüştür', 20],
+      ['Metni oku, gerekli düzeltmeleri yap ve gönder', 10],
+    ],
+  },
+]
+
+const GENERIC_STEPS = [
+  ['İş bitince ortaya çıkması gereken sonucu bir cümleyle yaz', 3],
+  ['Gereken malzemeleri, bilgileri ve dosyaları bir araya getir', 8],
+  ['İşi 10 dakikada yapılabilecek küçük parçalara ayır', 10],
+  ['İlk parçayı yap; sonra sıradaki parçaya geç', 15],
+  ['Sonucu kontrol et ve eksik kalan tek noktayı tamamla', 10],
+]
+
+function getTokens(text = '') {
+  return String(text).toLocaleLowerCase('tr').match(/[\p{L}\p{N}]+/gu) ?? []
+}
+
+function matchesKeyword(tokens, keyword) {
+  const keywords = getTokens(keyword)
+  return tokens.some((token, index) =>
+    keywords.every((word, offset) => {
+      const candidate = tokens[index + offset]
+      if (!candidate || (word === 'topla' && candidate.startsWith('toplant'))) return false
+      return candidate === word || (word.length >= 3 && candidate.startsWith(word))
+    }),
+  )
+}
+
+function findIntent(text) {
+  const tokens = getTokens(text)
+  return INTENTS.find((intent) =>
+    intent.keywords.some((keyword) => matchesKeyword(tokens, keyword)),
+  )
+}
+
+function hasAction(text) {
+  const tokens = getTokens(text)
+  return ACTION_ROOTS.some((root) => matchesKeyword(tokens, root))
+}
+
+function splitConjoinedObjectives(text) {
+  const parts = text.split(/\s+\bve\b\s+/i)
+  if (parts.length < 2) return [text]
+
+  const canSplit = parts.every((part) => findIntent(part) || hasAction(part))
+  return canSplit ? parts.flatMap(splitConjoinedObjectives) : [text]
+}
+
+export function splitObjectives(title = '') {
+  const separated = String(title)
+    .replace(/\b(?:aynı zamanda|bunun yanında|buna ek olarak|ayrıca|bir de|öte yandan)\b/gi, '|')
+    .replace(/[.!?;,\n]+/g, '|')
+    .replace(/\bhem\s+(.+?)\s+\bhem\s+(?:de\s+)?/gi, '$1|')
+
+  return separated
+    .split('|')
+    .flatMap((part) => splitConjoinedObjectives(part.trim()))
+    .map((part) => part.trim())
+    .filter(Boolean)
 }
 
 export function guessCategory(title = '') {
-  const text = title.toLocaleLowerCase('tr')
-  for (const [category, words] of Object.entries(KEYWORDS)) {
-    if (words.some((word) => text.includes(word))) return category
+  const objectives = splitObjectives(title)
+  if (objectives.length > 1) {
+    const categories = objectives.map((objective) => findIntent(objective)?.category ?? 'genel')
+    return categories.every((category) => category === categories[0]) ? categories[0] : 'genel'
   }
-  return 'genel'
+  return findIntent(title)?.category ?? 'genel'
 }
 
-/**
- * Planı "parçalayan" sistem.
- * DEHB odağı için her şablon 5-20 dakikalık, tek eylem içeren adımlardan oluşur.
- * İlk adım her zaman "başlamayı kolaylaştıran" 3-5 dakikalık bir ısınma adımıdır.
- */
+/** Category-based suggestions used when adding a recommended step. */
 export const TEMPLATES = {
   yazma: [
     { text: 'Sadece başlığı ve 3 madde not al — mükemmel olmak zorunda değil', minutes: 5, energy: 'low' },
@@ -83,18 +255,30 @@ export const TEMPLATES = {
 }
 
 /**
- * Bir plan başlığı ve kategorisinden mikro adım listesi üretir.
- * @param {string} _title  (şablonlar başlıktan bağımsızdır; ileride kişiselleştirme için ayrıldı)
+ * Bir veya daha fazla amacı, içeriklerine uygun mikro adımlara dönüştürür.
+ * @param {string} title
  * @param {import('../interfaces/plan').CategoryId} category
  * @returns {import('../interfaces/plan').Step[]}
  */
-export function splitIntoSteps(_title, category = 'genel') {
-  const template = TEMPLATES[category] ?? TEMPLATES.genel
-  return template.map((step) => ({
+export function splitIntoSteps(title, category = 'genel') {
+  const objectives = splitObjectives(title)
+  const multipleObjectives = objectives.length > 1
+  const steps = objectives.flatMap((objective) => {
+    const intent = findIntent(objective)
+    const fallbackIntent = INTENTS.find((candidate) => candidate.category === category)
+    const task = intent ?? fallbackIntent
+    const recipe = task?.steps ?? GENERIC_STEPS
+
+    return recipe.map(([text, minutes], index) => ({
+      text: multipleObjectives ? `${task?.label ?? 'İş'} · ${text}` : text,
+      minutes,
+      energy: index < 2 ? 'low' : index < recipe.length - 1 ? 'mid' : 'high',
+    }))
+  })
+
+  return steps.map((step) => ({
     id: uid(),
-    text: step.text,
-    minutes: step.minutes,
-    energy: step.energy,
+    ...step,
     done: false,
     doneAt: null,
   }))

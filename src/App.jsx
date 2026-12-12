@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
-import Header from './components/Header'
+import Header from './components/Header.jsx'
 import Toast from './components/Toast'
 import FocusPage from './pages/FocusPage'
 import HomePage from './pages/HomePage'
